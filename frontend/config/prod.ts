@@ -1,9 +1,11 @@
 import type { UserConfigExport } from '@tarojs/cli'
 
+const PROD_API_BASE_URL =
+  process.env.TARO_APP_API_BASE_URL || 'http://47.120.34.207:8080/api/v1'
+
 export default {
   defineConstants: {
-    // 本地演示走 dev.ts 的 localhost:8000；此地址需等域名备案方案（docs/小程序端品牌统一方案.md §5）定下后才可用
-    API_BASE_URL: '"http://exam.3hao-ui.cn:8080/api/v1"',
+    API_BASE_URL: JSON.stringify(PROD_API_BASE_URL),
   },
   mini: {},
   h5: {},

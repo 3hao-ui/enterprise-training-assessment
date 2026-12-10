@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { Spin } from 'antd'
-import { useAuth } from '../auth'
+import { useAuth } from '../authContext'
 
 export function RequireRole({ role, children }: { role: 'admin' | 'employee'; children: React.ReactNode }) {
   const { user, ready } = useAuth()
@@ -17,7 +17,7 @@ export function RequireRole({ role, children }: { role: 'admin' | 'employee'; ch
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
   if (user.role !== role) {
-    return <Navigate to={user.role === 'admin' ? '/admin/employees' : '/emp/assessments'} replace />
+    return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/emp/assessments'} replace />
   }
   return <>{children}</>
 }

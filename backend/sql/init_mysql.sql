@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS quiz_sessions (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     quiz_id VARCHAR(64) NOT NULL,
     user_id BIGINT UNSIGNED NULL,
+    assessment_id VARCHAR(64) NULL,
     title VARCHAR(255) NOT NULL,
     summary TEXT NULL,
     user_input TEXT NULL,
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS quiz_sessions (
     PRIMARY KEY (id),
     UNIQUE KEY uk_quiz_sessions_quiz_id (quiz_id),
     KEY idx_quiz_sessions_user_id (user_id),
+    KEY idx_quiz_sessions_assessment_id (assessment_id),
     KEY idx_quiz_sessions_created_at (created_at),
     CONSTRAINT fk_quiz_sessions_user_id
         FOREIGN KEY (user_id) REFERENCES users (id)

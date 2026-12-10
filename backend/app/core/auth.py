@@ -10,6 +10,7 @@ import structlog
 from fastapi import Depends, Request
 
 from app.core.config import get_settings
+from app.core.db import get_mysql_pool
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
 from app.repositories import user_repository
 
@@ -51,12 +52,19 @@ def _extract_token(request: Request) -> Optional[str]:
 
 
 async def get_current_user(request: Request) -> int:
-    """必选鉴权依赖，返回 user_id。未登录时抛出 AuthenticationError。"""
+    """必选鉴权依赖，返回 user_id。未登录或账号已停用时抛出 AuthenticationError。"""
     token = _extract_token(request)
     if not token:
         raise AuthenticationError()
     payload = decode_token(token)
-    return payload["user_id"]
+    user_id = payload["user_id"]
+    user = await user_repository.get_user_by_id(user_id)
+    if user is not None:
+        if user.get("status", 1) != 1:
+            raise AuthenticationError("账号已停用，请联系管理员")
+    elif get_mysql_pool() is not None:
+        raise AuthenticationError("账号不存在")
+    return user_id
 
 
 async def get_optional_user(request: Request) -> Optional[int]:

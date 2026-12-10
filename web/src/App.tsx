@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from './auth'
+import { AuthProvider } from './auth'
+import { useAuth } from './authContext'
 import { RequireRole } from './components/RequireRole'
 import AppLayout from './layouts/AppLayout'
 import Login from './pages/Login'
+import AdminDashboard from './pages/admin/Dashboard'
 import AdminEmployees from './pages/admin/Employees'
 import AdminDocs from './pages/admin/Docs'
 import AdminAssessments from './pages/admin/Assessments'
@@ -15,7 +17,7 @@ function Home() {
   const { user, ready } = useAuth()
   if (!ready) return null
   if (!user) return <Navigate to="/login" replace />
-  return <Navigate to={user.role === 'admin' ? '/admin/employees' : '/emp/assessments'} replace />
+  return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/emp/assessments'} replace />
 }
 
 export default function App() {
@@ -31,7 +33,8 @@ export default function App() {
             </RequireRole>
           }
         >
-          <Route index element={<Navigate to="/admin/employees" replace />} />
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="employees" element={<AdminEmployees />} />
           <Route path="docs" element={<AdminDocs />} />
           <Route path="assessments" element={<AdminAssessments />} />

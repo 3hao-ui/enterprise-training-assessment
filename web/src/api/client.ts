@@ -47,3 +47,25 @@ export async function request<T>(
   }
   return body.data
 }
+
+/** 携带鉴权头下载文件（如 CSV 报表导出） */
+export async function downloadFile(
+  url: string,
+  params: Record<string, any> = {},
+  filename = 'export.csv',
+): Promise<void> {
+  const resp = await client.request<Blob>({
+    url,
+    method: 'GET',
+    params,
+    responseType: 'blob',
+  })
+  const blobUrl = window.URL.createObjectURL(resp.data)
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(blobUrl)
+}

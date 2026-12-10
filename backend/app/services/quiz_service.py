@@ -7,7 +7,12 @@ from typing import Optional
 import structlog
 
 from app.core.security import check_content
-from app.core.exceptions import QuizGenerationError, ContentFilterError, KnowledgeBaseError
+from app.core.exceptions import (
+    ContentFilterError,
+    KnowledgeBaseError,
+    PermissionDeniedError,
+    QuizGenerationError,
+)
 from app.llm.quiz_chain import generate_quiz
 from app.models.quiz import (
     QuizGenerateRequest,
@@ -68,9 +73,17 @@ async def _validate_doc_id(req: QuizGenerateRequest, user_id: Optional[int]) -> 
         raise KnowledgeBaseError(f"知识库文档尚未就绪（当前状态：{doc['status']}），请稍后重试")
 
 
-async def _fetch_context(req: QuizGenerateRequest, user_id: Optional[int]) -> str:
+async def _fetch_context(
+    req: QuizGenerateRequest,
+    user_id: Optional[int],
+    strict_kb: bool = False,
+) -> str:
     """根据是否指定 doc_id 选择知识库 RAG 或联网搜索获取参考资料"""
     if req.doc_id is not None:
+        if strict_kb:
+            return await rag_service.fetch_rag_context(
+                req.user_input, user_id, req.doc_id, allow_web_search=False
+            )
         return await rag_service.fetch_rag_context(req.user_input, user_id, req.doc_id)
     return await fetch_knowledge_context(req.user_input)
 
@@ -79,6 +92,8 @@ async def handle_quiz_generate(
     req: QuizGenerateRequest,
     user_id: Optional[int] = None,
     doc_owner_id: Optional[int] = None,
+    assessment_id: Optional[str] = None,
+    strict_kb: bool = False,
 ) -> QuizGenerateResponse:
     # 内容安全检查
     if not check_content(req.user_input):
@@ -91,15 +106,18 @@ async def handle_quiz_generate(
     await _validate_doc_id(req, owner_id)
 
     # 获取参考资料：指定 doc_id 时走知识库 RAG，否则走联网搜索
-    search_context = await _fetch_context(req, owner_id)
+    search_context = await _fetch_context(req, owner_id, strict_kb=strict_kb)
 
     try:
-        quiz_output = await generate_quiz(
-            user_input=req.user_input,
-            question_count=req.question_count,
-            difficulty=req.difficulty,
-            search_context=search_context,
-        )
+        gen_kwargs = {
+            "user_input": req.user_input,
+            "question_count": req.question_count,
+            "difficulty": req.difficulty,
+            "search_context": search_context,
+        }
+        if strict_kb:
+            gen_kwargs["strict_kb"] = True
+        quiz_output = await generate_quiz(**gen_kwargs)
     except Exception as e:
         logger.error("quiz_generation_failed", error=str(e))
         raise QuizGenerationError(f"题库生成失败：{e}") from e
@@ -112,14 +130,17 @@ async def handle_quiz_generate(
     # 有登录态时落库
     if user_id is not None:
         try:
-            await quiz_repository.save_quiz_session(
-                quiz_id=quiz_id,
-                user_id=user_id,
-                title=quiz_output.title,
-                summary=quiz_output.summary,
-                user_input=req.user_input,
-                questions_json=[q.model_dump() for q in quiz_output.questions],
-            )
+            save_kwargs = {
+                "quiz_id": quiz_id,
+                "user_id": user_id,
+                "title": quiz_output.title,
+                "summary": quiz_output.summary,
+                "user_input": req.user_input,
+                "questions_json": [q.model_dump() for q in quiz_output.questions],
+            }
+            if assessment_id is not None:
+                save_kwargs["assessment_id"] = assessment_id
+            await quiz_repository.save_quiz_session(**save_kwargs)
         except Exception as e:
             logger.error("quiz_session_save_failed", error=str(e))
 
@@ -221,11 +242,15 @@ async def _run_quiz_task(
         )
 
 
-async def get_quiz_task_status(task_id: str) -> QuizTaskStatusResponse:
-    """查询任务状态"""
+async def get_quiz_task_status(
+    task_id: str, user_id: Optional[int] = None
+) -> QuizTaskStatusResponse:
+    """查询任务状态（传入 user_id 时校验归属权限）"""
     row = await task_repository.get_task(task_id)
     if row is None:
         raise QuizGenerationError("任务不存在")
+    if user_id is not None and row.get("user_id") is not None and row["user_id"] != user_id:
+        raise PermissionDeniedError("无权查看该出题任务")
 
     result = None
     if row["status"] == "completed" and row.get("result_json"):

@@ -15,7 +15,7 @@ export default function MyAssessments() {
   const { message } = AntApp.useApp()
   const navigate = useNavigate()
   const [data, setData] = useState<PageData<MyAssessmentItem>>({ items: [], total: 0, page: 1, page_size: 10 })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const load = useCallback(async (page = 1, pageSize = 10) => {
     setLoading(true)
@@ -32,11 +32,27 @@ export default function MyAssessments() {
   }, [message])
 
   useEffect(() => {
-    load()
-  }, [load])
+    let active = true
+    request<PageData<MyAssessmentItem>>('/assessments/mine', {
+      params: { page: 1, page_size: 10 },
+    })
+      .then((d) => {
+        if (active) setData(d)
+      })
+      .catch((e) => {
+        if (active) message.error(e instanceof Error ? e.message : '加载失败')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [message])
 
   return (
     <Card
+      className="app-card-surface"
       title="我的考核"
       extra={
         <Button icon={<ReloadOutlined />} onClick={() => load(data.page, data.page_size)}>

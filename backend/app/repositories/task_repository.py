@@ -60,7 +60,7 @@ async def get_task(task_id: str) -> Optional[dict]:
     async with pool.acquire() as conn:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(
-                "SELECT task_id, status, result_json, error_message FROM quiz_tasks WHERE task_id = %s",
+                "SELECT task_id, user_id, status, result_json, error_message FROM quiz_tasks WHERE task_id = %s",
                 (task_id,),
             )
             row = await cur.fetchone()

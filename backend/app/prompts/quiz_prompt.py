@@ -13,8 +13,9 @@ QUIZ_HUMAN_PROMPT = """请根据用户提供的培训内容生成一组用于企
 6. 如果用户输入内容过短，可以基于常识进行合理补充，但不要偏离主题。
 7. 难度要求：{difficulty}。
 8. 判断题选项固定为 A 正确、B 错误。
-9. 多选题的正确答案至少 2 个。
+9. 多选题的正确答案至少 2 个，单选题与判断题正确答案恰好 1 个。
 10. difficulty 只能取值 easy、medium、hard。
+11. 若提供了参考资料，每道题请填写 source_quote（摘录出题所依据的资料原文短句，30~80字）；无资料时留空字符串 ""。
 
 JSON 输出结构如下（严格按此结构输出）：
 {{
@@ -34,7 +35,8 @@ JSON 输出结构如下（严格按此结构输出）：
       "answer": ["A"],
       "explanation": "详细讲解",
       "knowledge_point": "知识点",
-      "difficulty": "easy"
+      "difficulty": "easy",
+      "source_quote": "依据的资料原文短句（可选）"
     }}
   ]
 }}
@@ -44,6 +46,11 @@ JSON 输出结构如下（严格按此结构输出）：
 {user_input}"""
 
 SEARCH_CONTEXT_TEMPLATE = """以下是通过联网搜索获取的参考资料，请优先基于这些资料出题，确保知识准确性：
+
+{search_context}
+"""
+
+KB_CONTEXT_TEMPLATE = """以下是企业内部培训资料检索结果。你必须严格且仅基于以下资料出题，不得编造资料未提及的规则、数字或结论，并在每道题的 source_quote 字段中摘录依据的原文短句：
 
 {search_context}
 """

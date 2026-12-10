@@ -23,6 +23,13 @@ export interface EmployeeItem {
   created_at: string
 }
 
+export interface BatchCreateResult {
+  created_count: number
+  skipped_count: number
+  created: EmployeeItem[]
+  skipped: { username: string; reason: string }[]
+}
+
 export interface PageData<T> {
   items: T[]
   total: number
@@ -65,15 +72,20 @@ export interface QuestionOption {
   text: string
 }
 
-export interface Question {
+export interface PublicQuestion {
   id: string
   type: 'single' | 'multiple' | 'judge'
   stem: string
   options: QuestionOption[]
-  answer: string[]
-  explanation: string
   knowledge_point: string
   difficulty: string
+  image_url?: string | null
+}
+
+export interface Question extends PublicQuestion {
+  answer: string[]
+  explanation: string
+  source_quote?: string | null
 }
 
 export interface AssessmentStart {
@@ -81,9 +93,33 @@ export interface AssessmentStart {
   quiz_id: string
   title: string
   summary: string
-  questions: Question[]
+  questions: PublicQuestion[]
   pass_accuracy: number
   deadline: string | null
+  started_at: string
+  window_minutes: number
+}
+
+export interface AssessmentStartTask {
+  task_id: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  result: AssessmentStart | null
+  error_message: string | null
+}
+
+export interface AnswerCheckResult {
+  question_id: string
+  is_correct: boolean
+  correct_answers: string[]
+  explanation: string
+  source_quote?: string | null
+}
+
+export interface AnswerRecordItem {
+  question_id: string
+  selected_answers: string[]
+  is_correct: boolean
+  duration_ms: number
 }
 
 export interface ReportData {
@@ -114,4 +150,44 @@ export interface RecordItem {
   passed: boolean
   duration_seconds: number
   created_at: string
+}
+
+export interface RecordsSummary {
+  total_records: number
+  unique_users: number
+  passed_count: number
+  pass_rate: number
+  avg_accuracy: floatNumber
+  avg_duration_seconds: number
+}
+
+type floatNumber = number
+
+export interface RecordDetail {
+  record: RecordItem
+  questions: Question[]
+  answer_records: AnswerRecordItem[]
+  report: ReportData | null
+}
+
+export interface DashboardAssessmentStat {
+  assessment_id: string
+  title: string
+  status: 'open' | 'closed'
+  pass_accuracy: number
+  total_records: number
+  pass_rate: number
+  avg_accuracy: number
+}
+
+export interface DashboardOverview {
+  total_employees: number
+  active_employees: number
+  ready_documents: number
+  total_assessments: number
+  open_assessments: number
+  total_records: number
+  pass_rate: number
+  avg_accuracy: number
+  recent_assessments: DashboardAssessmentStat[]
 }

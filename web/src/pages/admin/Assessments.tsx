@@ -30,7 +30,7 @@ export default function Assessments() {
   const { message } = AntApp.useApp()
   const navigate = useNavigate()
   const [data, setData] = useState<PageData<AssessmentItem>>({ items: [], total: 0, page: 1, page_size: 10 })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [docs, setDocs] = useState<DocItem[]>([])
   const [form] = Form.useForm()
@@ -50,8 +50,23 @@ export default function Assessments() {
   }, [message])
 
   useEffect(() => {
-    load()
-  }, [load])
+    let active = true
+    request<PageData<AssessmentItem>>('/admin/assessments', {
+      params: { page: 1, page_size: 10 },
+    })
+      .then((d) => {
+        if (active) setData(d)
+      })
+      .catch((e) => {
+        if (active) message.error(e instanceof Error ? e.message : '加载失败')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [message])
 
   const openCreate = async () => {
     setCreateOpen(true)
@@ -99,6 +114,7 @@ export default function Assessments() {
 
   return (
     <Card
+      className="app-card-surface"
       title="考核任务"
       extra={
         <Space>

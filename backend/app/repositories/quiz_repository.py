@@ -19,6 +19,7 @@ async def save_quiz_session(
     summary: str,
     user_input: str,
     questions_json: list,
+    assessment_id: Optional[str] = None,
 ) -> None:
     pool = get_mysql_pool()
     if pool is None:
@@ -26,11 +27,12 @@ async def save_quiz_session(
     async with pool.acquire() as conn:
         async with conn.cursor() as cur:
             await cur.execute(
-                "INSERT INTO quiz_sessions (quiz_id, user_id, title, summary, user_input, questions_json) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
+                "INSERT INTO quiz_sessions (quiz_id, user_id, assessment_id, title, summary, user_input, questions_json) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (
                     quiz_id,
                     user_id,
+                    assessment_id,
                     title,
                     summary,
                     user_input,
@@ -160,47 +162,67 @@ async def get_user_quiz_list(user_id: int, page: int, page_size: int) -> tuple[l
             return items, total
 
 
+async def _load_quiz_detail_row(cursor, quiz_id: str, user_id: Optional[int] = None) -> Optional[dict]:
+    if user_id is not None:
+        await cursor.execute(
+            "SELECT quiz_id, assessment_id, title, summary, user_input, questions_json, created_at "
+            "FROM quiz_sessions WHERE quiz_id = %s AND user_id = %s",
+            (quiz_id, user_id),
+        )
+    else:
+        await cursor.execute(
+            "SELECT quiz_id, assessment_id, title, summary, user_input, questions_json, created_at "
+            "FROM quiz_sessions WHERE quiz_id = %s",
+            (quiz_id,),
+        )
+    qs_row = await cursor.fetchone()
+    if qs_row is None:
+        return None
+
+    result = {
+        "quiz_id": qs_row[0],
+        "assessment_id": qs_row[1],
+        "title": qs_row[2],
+        "summary": qs_row[3],
+        "user_input": qs_row[4],
+        "questions": json.loads(qs_row[5]) if isinstance(qs_row[5], str) else qs_row[5],
+        "created_at": qs_row[6].strftime("%Y-%m-%d %H:%M:%S") if qs_row[6] else "",
+    }
+
+    await cursor.execute(
+        "SELECT records_json FROM answer_records WHERE quiz_id = %s",
+        (quiz_id,),
+    )
+    ar_row = await cursor.fetchone()
+    if ar_row:
+        result["answer_records"] = json.loads(ar_row[0]) if isinstance(ar_row[0], str) else ar_row[0]
+
+    await cursor.execute(
+        "SELECT report_json FROM reports WHERE quiz_id = %s",
+        (quiz_id,),
+    )
+    rp_row = await cursor.fetchone()
+    if rp_row:
+        result["report"] = json.loads(rp_row[0]) if isinstance(rp_row[0], str) else rp_row[0]
+
+    return result
+
+
 async def get_quiz_detail(quiz_id: str, user_id: int) -> Optional[dict]:
-    """获取单次考核完整详情。"""
+    """获取单次考核完整详情（限定归属用户）。"""
     pool = get_mysql_pool()
     if pool is None:
         return None
     async with pool.acquire() as conn:
         async with conn.cursor() as cur:
-            await cur.execute(
-                "SELECT quiz_id, title, summary, user_input, questions_json, created_at "
-                "FROM quiz_sessions WHERE quiz_id = %s AND user_id = %s",
-                (quiz_id, user_id),
-            )
-            qs_row = await cur.fetchone()
-            if qs_row is None:
-                return None
+            return await _load_quiz_detail_row(cur, quiz_id, user_id=user_id)
 
-            result = {
-                "quiz_id": qs_row[0],
-                "title": qs_row[1],
-                "summary": qs_row[2],
-                "user_input": qs_row[3],
-                "questions": json.loads(qs_row[4]) if isinstance(qs_row[4], str) else qs_row[4],
-                "created_at": qs_row[5].strftime("%Y-%m-%d %H:%M:%S") if qs_row[5] else "",
-            }
 
-            # 答题记录
-            await cur.execute(
-                "SELECT records_json FROM answer_records WHERE quiz_id = %s",
-                (quiz_id,),
-            )
-            ar_row = await cur.fetchone()
-            if ar_row:
-                result["answer_records"] = json.loads(ar_row[0]) if isinstance(ar_row[0], str) else ar_row[0]
-
-            # 报告
-            await cur.execute(
-                "SELECT report_json FROM reports WHERE quiz_id = %s",
-                (quiz_id,),
-            )
-            rp_row = await cur.fetchone()
-            if rp_row:
-                result["report"] = json.loads(rp_row[0]) if isinstance(rp_row[0], str) else rp_row[0]
-
-            return result
+async def get_quiz_detail_by_id(quiz_id: str) -> Optional[dict]:
+    """获取单次考核完整详情（管理端成绩下钻用，不按 user_id 过滤）。"""
+    pool = get_mysql_pool()
+    if pool is None:
+        return None
+    async with pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            return await _load_quiz_detail_row(cur, quiz_id, user_id=None)

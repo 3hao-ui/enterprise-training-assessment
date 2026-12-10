@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     # 考核作答窗口（分钟）：从点「开始考核」起超过该时长再提交视为无效
     assessment_window_minutes: int = 30
 
+    # 安全与限流
+    cors_allow_origins: str = "*"
+    rate_limit_enabled: bool = True
+    rate_limit_llm_per_minute: int = 20
+    rate_limit_login_per_minute: int = 20
+
     # Log
     log_level: str = "INFO"
 

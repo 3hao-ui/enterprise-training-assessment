@@ -14,7 +14,7 @@ const STATUS_TAG: Record<DocItem['status'], { color: string; text: string }> = {
 export default function Docs() {
   const { message } = AntApp.useApp()
   const [items, setItems] = useState<DocItem[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const timer = useRef<number | null>(null)
 
   const load = useCallback(async () => {
@@ -30,8 +30,21 @@ export default function Docs() {
   }, [message])
 
   useEffect(() => {
-    load()
-  }, [load])
+    let active = true
+    request<{ items: DocItem[] }>('/knowledge/documents')
+      .then((d) => {
+        if (active) setItems(d.items)
+      })
+      .catch((e) => {
+        if (active) message.error(e instanceof Error ? e.message : '加载失败')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [message])
 
   useEffect(() => {
     const hasProcessing = items.some((i) => i.status === 'processing')
@@ -84,6 +97,7 @@ export default function Docs() {
 
   return (
     <Card
+      className="app-card-surface"
       title="培训资料"
       extra={
         <Button icon={<ReloadOutlined />} onClick={load}>

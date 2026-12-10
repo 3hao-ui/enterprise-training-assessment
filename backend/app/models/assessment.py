@@ -52,14 +52,53 @@ class MyAssessmentList(BaseModel):
     page_size: int
 
 
+class PublicQuestion(BaseModel):
+    """下发给考生的脱敏题目（不含 answer / explanation / source_quote）"""
+
+    id: str
+    type: Literal["single", "multiple", "judge"]
+    stem: str
+    options: list[dict]
+    knowledge_point: str
+    difficulty: str
+    image_url: Optional[str] = None
+
+
 class AssessmentStartResponse(BaseModel):
     assessment_id: str
     quiz_id: str
     title: str
     summary: str
-    questions: list
+    questions: list[PublicQuestion]
     pass_accuracy: float
     deadline: Optional[str] = None
+    started_at: str = ""
+    window_minutes: int = 30
+
+
+class AssessmentStartTaskResponse(BaseModel):
+    task_id: str
+
+
+class AssessmentStartTaskStatusResponse(BaseModel):
+    task_id: str
+    status: Literal["pending", "running", "completed", "failed"]
+    result: Optional[AssessmentStartResponse] = None
+    error_message: Optional[str] = None
+
+
+class AssessmentAnswerCheckRequest(BaseModel):
+    quiz_id: str
+    question_id: str
+    selected_answers: list[str]
+
+
+class AssessmentAnswerCheckResponse(BaseModel):
+    question_id: str
+    is_correct: bool
+    correct_answers: list[str]
+    explanation: str
+    source_quote: Optional[str] = None
 
 
 class AssessmentAnswerItem(BaseModel):
@@ -99,3 +138,19 @@ class AssessmentRecordList(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class AssessmentRecordsSummary(BaseModel):
+    total_records: int
+    unique_users: int
+    passed_count: int
+    pass_rate: float
+    avg_accuracy: float
+    avg_duration_seconds: int
+
+
+class AssessmentRecordDetailResponse(BaseModel):
+    record: AssessmentRecordItem
+    questions: list
+    answer_records: list
+    report: Optional[dict] = None

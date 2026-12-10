@@ -178,7 +178,7 @@ async def list_web_users(page: int, page_size: int, keyword: str = "") -> tuple[
             "role": r[4],
             "status": r[5],
             "total_xp": r[6],
-            "created_at": r[7].isoformat() if r[7] else "",
+            "created_at": r[7].strftime("%Y-%m-%d %H:%M:%S") if r[7] else "",
         }
         for r in rows
     ]

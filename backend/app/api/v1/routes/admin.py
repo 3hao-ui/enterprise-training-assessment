@@ -1,6 +1,7 @@
 """管理端路由（员工管理；考核管理见后续迭代同文件扩展）"""
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 
 from app.core.auth import get_current_admin
 from app.models.assessment import (
@@ -9,6 +10,7 @@ from app.models.assessment import (
 )
 from app.models.common import ApiResponse
 from app.models.user import (
+    EmployeeBatchCreateRequest,
     EmployeeCreateRequest,
     EmployeeResetPasswordRequest,
     EmployeeUpdateRequest,
@@ -16,6 +18,12 @@ from app.models.user import (
 from app.services import assessment_service, user_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/dashboard", response_model=ApiResponse)
+async def dashboard_overview(_admin: dict = Depends(get_current_admin)):
+    result = await assessment_service.get_dashboard_overview()
+    return ApiResponse.success(data=result)
 
 
 @router.get("/employees", response_model=ApiResponse)
@@ -38,6 +46,15 @@ async def create_employee(
         req.username, req.password, req.nickname, req.department
     )
     return ApiResponse.success(data=result)
+
+
+@router.post("/employees/batch", response_model=ApiResponse)
+async def batch_create_employees(
+    req: EmployeeBatchCreateRequest,
+    _admin: dict = Depends(get_current_admin),
+):
+    result = await user_service.batch_create_employees(req.employees)
+    return ApiResponse.success(data=result.model_dump())
 
 
 @router.put("/employees/{user_id}", response_model=ApiResponse)
@@ -111,4 +128,41 @@ async def all_records(
     _admin: dict = Depends(get_current_admin),
 ):
     result = await assessment_service.list_records(page, page_size, user_id=user_id)
+    return ApiResponse.success(data=result.model_dump())
+
+
+@router.get("/records/summary", response_model=ApiResponse)
+async def records_summary(
+    assessment_id: str = Query(""),
+    user_id: int | None = Query(None),
+    _admin: dict = Depends(get_current_admin),
+):
+    result = await assessment_service.get_records_summary(
+        assessment_id=assessment_id, user_id=user_id
+    )
+    return ApiResponse.success(data=result.model_dump())
+
+
+@router.get("/records/export")
+async def export_records(
+    assessment_id: str = Query(""),
+    user_id: int | None = Query(None),
+    _admin: dict = Depends(get_current_admin),
+):
+    csv_text = await assessment_service.export_records_csv(
+        assessment_id=assessment_id, user_id=user_id
+    )
+    return StreamingResponse(
+        iter([csv_text]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="assessment-records.csv"'},
+    )
+
+
+@router.get("/records/{record_id}/detail", response_model=ApiResponse)
+async def admin_record_detail(
+    record_id: int,
+    admin: dict = Depends(get_current_admin),
+):
+    result = await assessment_service.get_record_detail(record_id, admin)
     return ApiResponse.success(data=result.model_dump())

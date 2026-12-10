@@ -17,6 +17,7 @@ from app.core.exceptions import (
     KnowledgeBaseError,
     PermissionDeniedError,
     QuizGenerationError,
+    RateLimitError,
     ReportGenerationError,
 )
 from app.models.common import ApiResponse
@@ -42,11 +43,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
+# CORS：通配符不允许同时开启 credentials；生产环境应在 .env 配置明确域名白名单
+_settings = get_settings()
+_cors_origins = [o.strip() for o in _settings.cors_allow_origins.split(",") if o.strip()] or ["*"]
+_allow_credentials = "*" not in _cors_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -116,6 +121,14 @@ async def knowledge_base_error_handler(request: Request, exc: KnowledgeBaseError
     return JSONResponse(
         status_code=400,
         content=ApiResponse.error(code=4001, message=str(exc)).model_dump(),
+    )
+
+
+@app.exception_handler(RateLimitError)
+async def rate_limit_error_handler(request: Request, exc: RateLimitError):
+    return JSONResponse(
+        status_code=429,
+        content=ApiResponse.error(code=4290, message=str(exc)).model_dump(),
     )
 
 

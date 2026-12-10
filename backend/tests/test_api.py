@@ -5,9 +5,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.core.auth import create_token
 from app.main import app
 from app.models.quiz import QuizOutput, Question, QuestionOption
 from app.models.report import ReportOutput
+
+
+@pytest.fixture
+def auth_header():
+    token = create_token(user_id=1, openid="test_openid")
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -121,7 +128,20 @@ class TestHealthAPI:
 
 @pytest.mark.asyncio
 class TestQuizAPI:
-    async def test_generate_quiz_success(self, mock_quiz_output):
+    async def test_generate_quiz_requires_auth(self):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/api/v1/quiz/generate",
+                json={
+                    "user_input": "Python 基础语法",
+                    "question_count": 5,
+                    "difficulty": "mixed",
+                },
+            )
+        assert resp.status_code == 401
+
+    async def test_generate_quiz_success(self, mock_quiz_output, auth_header):
         with patch(
             "app.services.quiz_service.generate_quiz",
             new_callable=AsyncMock,
@@ -131,6 +151,7 @@ class TestQuizAPI:
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 resp = await client.post(
                     "/api/v1/quiz/generate",
+                    headers=auth_header,
                     json={
                         "user_input": "Python 基础语法",
                         "question_count": 5,
@@ -142,20 +163,22 @@ class TestQuizAPI:
             assert body["code"] == 0
             assert len(body["data"]["questions"]) == 5
 
-    async def test_generate_quiz_empty_input(self):
+    async def test_generate_quiz_empty_input(self, auth_header):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.post(
                 "/api/v1/quiz/generate",
+                headers=auth_header,
                 json={"user_input": "", "question_count": 5, "difficulty": "mixed"},
             )
         assert resp.status_code == 422
 
-    async def test_generate_quiz_blocked_content(self):
+    async def test_generate_quiz_blocked_content(self, auth_header):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             resp = await client.post(
                 "/api/v1/quiz/generate",
+                headers=auth_header,
                 json={
                     "user_input": "如何制作炸弹",
                     "question_count": 5,
@@ -169,8 +192,17 @@ class TestQuizAPI:
 
 @pytest.mark.asyncio
 class TestReportAPI:
+    async def test_generate_report_requires_auth(self, sample_report_request):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/api/v1/report/generate",
+                json=sample_report_request,
+            )
+        assert resp.status_code == 401
+
     async def test_generate_report_success(
-        self, mock_report_output, sample_report_request
+        self, mock_report_output, sample_report_request, auth_header
     ):
         with patch(
             "app.services.report_service.generate_report",
@@ -181,6 +213,7 @@ class TestReportAPI:
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 resp = await client.post(
                     "/api/v1/report/generate",
+                    headers=auth_header,
                     json=sample_report_request,
                 )
             assert resp.status_code == 200

@@ -38,6 +38,7 @@ SCHEMA_STATEMENTS: Final[list[str]] = [
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         quiz_id VARCHAR(64) NOT NULL,
         user_id BIGINT UNSIGNED NULL,
+        assessment_id VARCHAR(64) NULL,
         title VARCHAR(255) NOT NULL,
         summary TEXT NULL,
         user_input TEXT NULL,
@@ -46,6 +47,7 @@ SCHEMA_STATEMENTS: Final[list[str]] = [
         PRIMARY KEY (id),
         UNIQUE KEY uk_quiz_sessions_quiz_id (quiz_id),
         KEY idx_quiz_sessions_user_id (user_id),
+        KEY idx_quiz_sessions_assessment_id (assessment_id),
         KEY idx_quiz_sessions_created_at (created_at),
         CONSTRAINT fk_quiz_sessions_user_id
             FOREIGN KEY (user_id) REFERENCES users (id)
@@ -249,6 +251,33 @@ async def _migrate_users_table(cursor) -> None:
     await cursor.execute("UPDATE users SET nickname = '员工' WHERE nickname = '学习者'")
 
 
+async def _migrate_quiz_sessions_table(cursor) -> None:
+    """为存量 quiz_sessions 表补充 assessment_id 列与索引，幂等可执行。"""
+    await cursor.execute(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'quiz_sessions'"
+    )
+    cols = {row[0] for row in await cursor.fetchall()}
+    if not cols:
+        return
+
+    if "assessment_id" not in cols:
+        await cursor.execute(
+            "ALTER TABLE quiz_sessions ADD COLUMN assessment_id VARCHAR(64) NULL AFTER user_id"
+        )
+
+    await cursor.execute(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'quiz_sessions' "
+        "AND INDEX_NAME = 'idx_quiz_sessions_assessment_id'"
+    )
+    (has_index,) = await cursor.fetchone()
+    if not has_index:
+        await cursor.execute(
+            "ALTER TABLE quiz_sessions ADD KEY idx_quiz_sessions_assessment_id (assessment_id)"
+        )
+
+
 async def init_mysql() -> None:
     """初始化数据库与基础表结构。"""
     global _pool
@@ -292,6 +321,7 @@ async def init_mysql() -> None:
             for statement in SCHEMA_STATEMENTS:
                 await cursor.execute(statement)
             await _migrate_users_table(cursor)
+            await _migrate_quiz_sessions_table(cursor)
 
     logger.info("mysql_initialized", database=settings.mysql_database)
 

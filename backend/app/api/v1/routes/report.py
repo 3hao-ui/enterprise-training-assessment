@@ -1,10 +1,9 @@
 """报告路由"""
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
-from app.core.auth import get_optional_user
+from app.core.auth import get_current_user
+from app.core.rate_limit import rate_limit
 from app.models.common import ApiResponse
 from app.models.report import ReportGenerateRequest
 from app.services.report_service import handle_report_generate
@@ -12,10 +11,14 @@ from app.services.report_service import handle_report_generate
 router = APIRouter(prefix="/report", tags=["report"])
 
 
-@router.post("/generate", response_model=ApiResponse)
+@router.post(
+    "/generate",
+    response_model=ApiResponse,
+    dependencies=[Depends(rate_limit("llm", "rate_limit_llm_per_minute"))],
+)
 async def report_generate(
     req: ReportGenerateRequest,
-    user_id: Optional[int] = Depends(get_optional_user),
+    user_id: int = Depends(get_current_user),
 ):
     result = await handle_report_generate(req, user_id=user_id)
     return ApiResponse.success(data=result.model_dump())

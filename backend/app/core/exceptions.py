@@ -56,3 +56,11 @@ class KnowledgeBaseError(Exception):
         self.message = message
         super().__init__(self.message)
 
+
+class RateLimitError(Exception):
+    """请求过于频繁"""
+
+    def __init__(self, message: str = "请求过于频繁，请稍后再试"):
+        self.message = message
+        super().__init__(self.message)
+

@@ -1,34 +1,13 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { request, TOKEN_KEY, USER_KEY } from './api/client'
 import type { WebUser } from './api/types'
-
-interface AuthState {
-  user: WebUser | null
-  ready: boolean
-  login: (username: string, password: string) => Promise<WebUser>
-  logout: () => void
-  refresh: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthState>({
-  user: null,
-  ready: false,
-  login: async () => {
-    throw new Error('not ready')
-  },
-  logout: () => {},
-  refresh: async () => {},
-})
-
-export function useAuth() {
-  return useContext(AuthContext)
-}
+import { AuthContext } from './authContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<WebUser | null>(null)
   const [ready, setReady] = useState(false)
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!localStorage.getItem(TOKEN_KEY)) {
       setUser(null)
       return
@@ -40,10 +19,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       setUser(null)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    refresh().finally(() => setReady(true))
+    let active = true
+    const init = async () => {
+      if (!localStorage.getItem(TOKEN_KEY)) {
+        if (active) setReady(true)
+        return
+      }
+      try {
+        const me = await request<WebUser>('/auth/me')
+        if (active) {
+          setUser(me)
+          localStorage.setItem(USER_KEY, JSON.stringify(me))
+        }
+      } catch {
+        if (active) setUser(null)
+      } finally {
+        if (active) setReady(true)
+      }
+    }
+    void init()
+    return () => {
+      active = false
+    }
   }, [])
 
   const login = async (username: string, password: string) => {

@@ -10,6 +10,9 @@ from app.core.config import get_settings
 from app.core.exceptions import AuthenticationError, BusinessError
 from app.core.password import hash_password, verify_password
 from app.models.user import (
+    EmployeeBatchCreateResponse,
+    EmployeeBatchSkippedItem,
+    EmployeeCreateRequest,
     EmployeeItem,
     EmployeeList,
     LoginResponse,
@@ -166,3 +169,42 @@ async def update_employee(
 
 async def reset_employee_password(user_id: int, password: str) -> None:
     await user_repository.update_password_hash(user_id, hash_password(password))
+
+
+async def batch_create_employees(
+    items: list[EmployeeCreateRequest],
+) -> EmployeeBatchCreateResponse:
+    """批量导入员工账号：自动跳过已存在或同批重复的用户名。"""
+    created: list[dict] = []
+    skipped: list[EmployeeBatchSkippedItem] = []
+    seen: set[str] = set()
+
+    for item in items:
+        if item.username in seen:
+            skipped.append(
+                EmployeeBatchSkippedItem(username=item.username, reason="导入列表中用户名重复")
+            )
+            continue
+        seen.add(item.username)
+
+        if await user_repository.find_user_by_username(item.username) is not None:
+            skipped.append(
+                EmployeeBatchSkippedItem(username=item.username, reason="用户名已存在")
+            )
+            continue
+
+        user = await user_repository.create_web_user(
+            username=item.username,
+            password_hash=hash_password(item.password),
+            nickname=item.nickname,
+            department=item.department,
+            role="employee",
+        )
+        created.append(user)
+
+    return EmployeeBatchCreateResponse(
+        created_count=len(created),
+        skipped_count=len(skipped),
+        created=created,
+        skipped=skipped,
+    )

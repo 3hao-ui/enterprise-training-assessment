@@ -18,6 +18,7 @@ class Question(BaseModel):
     explanation: str = Field(description="详细讲解")
     knowledge_point: str = Field(description="知识点标签")
     difficulty: Literal["easy", "medium", "hard"] = Field(description="难度")
+    source_quote: str | None = Field(default=None, description="题目依据的培训资料原文摘录（可选）")
     image_url: str | None = Field(default=None, description="AI 生成的题目配图 URL（可选）")
 
 

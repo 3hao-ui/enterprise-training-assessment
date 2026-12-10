@@ -6,7 +6,7 @@ import time
 import structlog
 
 from app.core.config import get_settings
-from app.prompts.rag_prompt import RAG_AGENT_SYSTEM_PROMPT
+from app.prompts.rag_prompt import RAG_AGENT_SYSTEM_PROMPT, RAG_STRICT_KB_SYSTEM_PROMPT
 from app.services import vector_store_service
 
 logger = structlog.get_logger()
@@ -36,7 +36,7 @@ def _build_knowledge_base_tool(user_id: int, doc_id: str):
     return search_knowledge_base
 
 
-def _build_agent(user_id: int, doc_id: str):
+def _build_agent(user_id: int, doc_id: str, allow_web_search: bool = True):
     """构建知识获取 Agent：知识库检索工具 +（可选）联网搜索工具"""
     from langgraph.prebuilt import create_react_agent
     from langchain_openai import ChatOpenAI
@@ -45,7 +45,7 @@ def _build_agent(user_id: int, doc_id: str):
 
     tools = [_build_knowledge_base_tool(user_id, doc_id)]
 
-    if settings.enable_web_search and settings.tavily_api_key:
+    if allow_web_search and settings.enable_web_search and settings.tavily_api_key:
         from langchain_tavily import TavilyExtract, TavilySearch
 
         tools.append(
@@ -87,27 +87,43 @@ def _build_agent(user_id: int, doc_id: str):
     agent = create_react_agent(
         llm,
         tools=tools,
-        prompt=RAG_AGENT_SYSTEM_PROMPT,
+        prompt=RAG_AGENT_SYSTEM_PROMPT if allow_web_search else RAG_STRICT_KB_SYSTEM_PROMPT,
     )
     return agent
 
 
-async def fetch_rag_context(user_input: str, user_id: int, doc_id: str) -> str:
+async def fetch_rag_context(
+    user_input: str,
+    user_id: int,
+    doc_id: str,
+    allow_web_search: bool = True,
+) -> str:
     """基于知识库文档（及可选联网搜索）获取知识摘要，用于出题参考资料。
 
     Args:
         user_input: 用户输入的学习内容
         user_id: 用户 ID，用于限定检索范围
         doc_id: 知识库文档 ID，用于限定检索范围
+        allow_web_search: 是否允许在知识库不足时补充联网搜索（考核模式应传 False）
 
     Returns:
         知识摘要字符串，失败时返回空字符串
     """
     try:
-        logger.info("rag_agent_starting", user_id=user_id, doc_id=doc_id, user_input=user_input[:100])
+        logger.info(
+            "rag_agent_starting",
+            user_id=user_id,
+            doc_id=doc_id,
+            allow_web_search=allow_web_search,
+            user_input=user_input[:100],
+        )
 
         t0 = time.monotonic()
-        agent = _build_agent(user_id, doc_id)
+        agent = (
+            _build_agent(user_id, doc_id, allow_web_search=allow_web_search)
+            if not allow_web_search
+            else _build_agent(user_id, doc_id)
+        )
 
         result = await asyncio.wait_for(
             agent.ainvoke(

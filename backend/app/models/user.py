@@ -34,6 +34,22 @@ class EmployeeCreateRequest(BaseModel):
     department: str = Field(default="", max_length=64)
 
 
+class EmployeeBatchCreateRequest(BaseModel):
+    employees: list[EmployeeCreateRequest] = Field(min_length=1, max_length=100)
+
+
+class EmployeeBatchSkippedItem(BaseModel):
+    username: str
+    reason: str
+
+
+class EmployeeBatchCreateResponse(BaseModel):
+    created_count: int
+    skipped_count: int
+    created: list[dict]
+    skipped: list[EmployeeBatchSkippedItem]
+
+
 class EmployeeUpdateRequest(BaseModel):
     nickname: Optional[str] = Field(default=None, min_length=1, max_length=100)
     department: Optional[str] = Field(default=None, max_length=64)

@@ -167,3 +167,17 @@ def test_build_agent_includes_web_tools_when_enabled(mock_settings_web_enabled):
         assert "tavily_search_basic" in tool_names
         assert "tavily_search_deep" in tool_names
         assert "tavily_extract" in tool_names
+
+
+def test_build_agent_strict_kb_excludes_web_tools_even_when_enabled(mock_settings_web_enabled):
+    """考核模式下强制严格知识库检索，即使全局开启 Tavily 也不挂联网工具。"""
+    with patch(
+        "app.services.rag_service.get_settings", return_value=mock_settings_web_enabled
+    ), patch("langgraph.prebuilt.create_react_agent") as mock_create_agent, patch(
+        "langchain_openai.ChatOpenAI"
+    ):
+        rag_service._build_agent(user_id=1, doc_id="doc_1", allow_web_search=False)
+
+        _, kwargs = mock_create_agent.call_args
+        tool_names = [t.name for t in kwargs["tools"]]
+        assert tool_names == ["search_knowledge_base"]

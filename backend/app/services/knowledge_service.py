@@ -74,11 +74,15 @@ async def _process_document(doc_id: str, user_id: int, file_path: str, file_type
     try:
         logger.info("kb_document_processing_started", doc_id=doc_id, user_id=user_id)
 
-        chunks = document_loader_service.load_and_split(file_path, file_type)
+        chunks = await asyncio.to_thread(
+            document_loader_service.load_and_split, file_path, file_type
+        )
         if not chunks:
             raise ValueError("文档解析后未提取到任何内容")
 
-        chunk_count = vector_store_service.add_document_chunks(user_id, doc_id, chunks)
+        chunk_count = await asyncio.to_thread(
+            vector_store_service.add_document_chunks, user_id, doc_id, chunks
+        )
 
         await knowledge_repository.update_document_status(
             doc_id, "ready", chunk_count=chunk_count
@@ -121,7 +125,7 @@ async def delete_document(user_id: int, doc_id: str) -> None:
     settings = get_settings()
 
     try:
-        vector_store_service.delete_document_vectors(user_id, doc_id)
+        await asyncio.to_thread(vector_store_service.delete_document_vectors, user_id, doc_id)
     except Exception as e:
         logger.warning("kb_document_vector_delete_failed", doc_id=doc_id, error=str(e))
 

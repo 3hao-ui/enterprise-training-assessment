@@ -136,6 +136,7 @@ async def test_generate_quiz_passes_search_context_to_prompt():
 
         result = await generate_quiz(
             user_input="Harness",
+            question_count=1,
             search_context="Harness 是一个 CD 平台",
         )
 

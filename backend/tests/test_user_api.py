@@ -228,40 +228,17 @@ class TestQuizHistoryAPI:
 
 
 @pytest.mark.asyncio
-class TestQuizWithOptionalAuth:
-    """确保出题接口在有/无 token 时都正常工作"""
+class TestQuizAuthRequired:
+    """出题与报告接口收口：匿名请求必须被拒绝，已登录请求正常工作。"""
 
-    async def test_quiz_generate_without_token(self):
-        """匿名模式应正常工作"""
-        from app.models.quiz import QuizOutput, Question, QuestionOption
-
-        mock_output = QuizOutput(
-            title="Test",
-            summary="Test summary",
-            questions=[
-                Question(
-                    id="q1", type="single", stem="test?",
-                    options=[
-                        QuestionOption(key="A", text="a"),
-                        QuestionOption(key="B", text="b"),
-                    ],
-                    answer=["A"], explanation="test", knowledge_point="test", difficulty="easy",
-                ),
-            ],
-        )
-        with patch(
-            "app.services.quiz_service.generate_quiz",
-            new_callable=AsyncMock,
-            return_value=mock_output,
-        ):
-            transport = ASGITransport(app=app)
-            async with AsyncClient(transport=transport, base_url="http://test") as client:
-                resp = await client.post(
-                    "/api/v1/quiz/generate",
-                    json={"user_input": "Python basic", "question_count": 3, "difficulty": "easy"},
-                )
-            assert resp.status_code == 200
-            assert resp.json()["code"] == 0
+    async def test_quiz_generate_without_token_rejected(self):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/api/v1/quiz/generate",
+                json={"user_input": "Python basic", "question_count": 3, "difficulty": "easy"},
+            )
+        assert resp.status_code == 401
 
     async def test_quiz_generate_with_token(self, auth_header):
         """有 token 时应正常工作且落库"""
