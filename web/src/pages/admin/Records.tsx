@@ -179,6 +179,7 @@ export default function Records() {
         rowKey="record_id"
         loading={loading}
         dataSource={data.items}
+        scroll={{ x: 980 }}
         pagination={{
           current: data.page,
           pageSize: data.page_size,
@@ -187,10 +188,16 @@ export default function Records() {
           showTotal: (t) => `共 ${t} 条成绩`,
         }}
         columns={[
-          { title: '考核', dataIndex: 'assessment_title', ellipsis: true },
-          { title: '员工', dataIndex: 'nickname', width: 100 },
-          { title: '用户名', dataIndex: 'username', width: 110 },
-          { title: '部门', dataIndex: 'department', width: 110 },
+          { title: '考核', dataIndex: 'assessment_title', width: 200, ellipsis: true },
+          { title: '员工', dataIndex: 'nickname', width: 100, ellipsis: true },
+          { title: '用户名', dataIndex: 'username', width: 130, ellipsis: true },
+          {
+            title: '部门',
+            dataIndex: 'department',
+            width: 110,
+            ellipsis: true,
+            render: (v: string | null) => v || '—',
+          },
           {
             title: '正确率',
             dataIndex: 'accuracy',
@@ -214,6 +221,7 @@ export default function Records() {
           {
             title: '操作',
             width: 100,
+            fixed: 'right',
             render: (_, row) => (
               <Button
                 size="small"

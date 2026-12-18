@@ -66,7 +66,11 @@ export default function RecordDetailDrawer({ open, loading, detail, onClose }: P
                       <Tag>暂无</Tag>
                     ) : (
                       detail.report.mastered_points.map((p) => (
-                        <Tag color="green" key={p}>
+                        <Tag
+                          color="green"
+                          key={p}
+                          style={{ whiteSpace: 'normal', height: 'auto', lineHeight: '20px' }}
+                        >
                           {p}
                         </Tag>
                       ))
@@ -80,7 +84,11 @@ export default function RecordDetailDrawer({ open, loading, detail, onClose }: P
                       <Tag>无</Tag>
                     ) : (
                       detail.report.weak_points.map((p) => (
-                        <Tag color="red" key={p}>
+                        <Tag
+                          color="red"
+                          key={p}
+                          style={{ whiteSpace: 'normal', height: 'auto', lineHeight: '20px' }}
+                        >
                           {p}
                         </Tag>
                       ))

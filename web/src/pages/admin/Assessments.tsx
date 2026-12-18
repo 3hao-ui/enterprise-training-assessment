@@ -131,6 +131,7 @@ export default function Assessments() {
         rowKey="assessment_id"
         loading={loading}
         dataSource={data.items}
+        scroll={{ x: 960 }}
         pagination={{
           current: data.page,
           pageSize: data.page_size,
@@ -139,8 +140,14 @@ export default function Assessments() {
           showTotal: (t) => `共 ${t} 个考核`,
         }}
         columns={[
-          { title: '考核名称', dataIndex: 'title' },
-          { title: '培训资料', dataIndex: 'doc_file_name', ellipsis: true },
+          { title: '考核名称', dataIndex: 'title', width: 200, ellipsis: true },
+          {
+            title: '培训资料',
+            dataIndex: 'doc_file_name',
+            width: 190,
+            ellipsis: true,
+            render: (v: string | null) => v || '—',
+          },
           { title: '题量', dataIndex: 'question_count', width: 70 },
           {
             title: '难度',
@@ -154,7 +161,7 @@ export default function Assessments() {
             width: 90,
             render: (v: number) => `${v}%`,
           },
-          { title: '截止时间', dataIndex: 'deadline', width: 170, render: (v: string | null) => v ?? '不限' },
+          { title: '截止时间', dataIndex: 'deadline', width: 170, render: (v: string | null) => v || '不限' },
           {
             title: '状态',
             dataIndex: 'status',
@@ -163,7 +170,8 @@ export default function Assessments() {
           },
           {
             title: '操作',
-            width: 170,
+            width: 150,
+            fixed: 'right',
             render: (_, row) => (
               <Space>
                 <Button size="small" onClick={() => navigate(`/admin/records?assessment=${row.assessment_id}`)}>

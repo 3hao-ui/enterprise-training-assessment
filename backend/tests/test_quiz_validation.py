@@ -84,6 +84,22 @@ class TestValidateAndNormalizeQuiz:
         assert errors == []
         assert len(normalized.questions) == 2
 
+    def test_requires_non_empty_source_quote_in_strict_mode(self):
+        q_empty = _q("q1").model_copy(update={"source_quote": "   "})
+        output = QuizOutput(title="测试", summary="摘要", questions=[q_empty])
+        _, errors = validate_and_normalize_quiz(
+            output, expected_count=1, require_source_quote=True
+        )
+        assert any("source_quote" in e for e in errors)
+
+        q_ok = _q("q1").model_copy(update={"source_quote": "  客服工单需完整记录客户诉求  "})
+        output_ok = QuizOutput(title="测试", summary="摘要", questions=[q_ok])
+        normalized, errors_ok = validate_and_normalize_quiz(
+            output_ok, expected_count=1, require_source_quote=True
+        )
+        assert errors_ok == []
+        assert normalized.questions[0].source_quote == "客服工单需完整记录客户诉求"
+
 
 @pytest.mark.asyncio
 async def test_generate_quiz_retries_on_invalid_json_then_succeeds():

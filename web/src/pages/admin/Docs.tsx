@@ -116,34 +116,38 @@ export default function Docs() {
         rowKey="doc_id"
         loading={loading}
         dataSource={items}
+        scroll={{ x: 860 }}
         pagination={false}
         columns={[
-          { title: '文件名', dataIndex: 'file_name' },
-          { title: '类型', dataIndex: 'file_type', width: 80 },
+          { title: '文件名', dataIndex: 'file_name', width: 240, ellipsis: true },
+          { title: '类型', dataIndex: 'file_type', width: 70 },
           {
             title: '大小',
             dataIndex: 'file_size',
-            width: 100,
+            width: 95,
             render: (s: number) => `${(s / 1024).toFixed(1)} KB`,
           },
           {
             title: '状态',
             dataIndex: 'status',
-            width: 100,
+            width: 95,
             render: (s: DocItem['status']) => (
               <Tag color={STATUS_TAG[s].color}>{STATUS_TAG[s].text}</Tag>
             ),
           },
-          { title: '分块数', dataIndex: 'chunk_count', width: 90 },
+          { title: '分块数', dataIndex: 'chunk_count', width: 85 },
           {
             title: '错误',
             dataIndex: 'error_message',
-            render: (e: string | null) => e ?? '—',
+            width: 130,
+            ellipsis: true,
+            render: (e: string | null) => e || '—',
           },
-          { title: '上传时间', dataIndex: 'created_at', width: 180 },
+          { title: '上传时间', dataIndex: 'created_at', width: 170 },
           {
             title: '操作',
-            width: 90,
+            width: 80,
+            fixed: 'right',
             render: (_, row) => (
               <Space>
                 <Popconfirm title="删除后基于该资料的考核将无法出题" onConfirm={() => onDelete(row)}>

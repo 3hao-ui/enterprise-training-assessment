@@ -70,7 +70,7 @@ Nginx（宝塔站点，:8080）                                  │
 │   │   ├── repositories/          裸 SQL 数据访问层
 │   │   └── api/v1/routes/         auth / admin / assessment / knowledge / quiz / report / user
 │   ├── scripts/init_admin.py      管理员建号/重置口令（口令必须命令行传入，无默认值）
-│   ├── tests/                     188 个用例（含防作弊、安全加固、校验重试集成测试）
+│   ├── tests/                     189 个用例（含防作弊、安全加固、校验重试集成测试）
 │   └── Dockerfile
 ├── web/                           网页端（管理端 5 页 + 员工端 3 页 + 明细抽屉）
 ├── frontend/                      小程序端（Taro 4，编译 weapp / H5）
@@ -105,7 +105,7 @@ cd ../frontend && npm install --legacy-peer-deps && npm run dev:weapp
 ```bash
 # 后端单元测试与集成测试
 cd backend && python -m pytest -q
-# 188 passed
+# 189 passed
 
 # 前端类型检查、Lint 与生产构建
 cd web && npx tsc --noEmit && npm run lint && npm run build

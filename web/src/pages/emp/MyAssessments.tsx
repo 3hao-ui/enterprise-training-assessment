@@ -64,6 +64,7 @@ export default function MyAssessments() {
         rowKey="assessment_id"
         loading={loading}
         dataSource={data.items}
+        scroll={{ x: 860 }}
         pagination={{
           current: data.page,
           pageSize: data.page_size,
@@ -72,19 +73,19 @@ export default function MyAssessments() {
           showTotal: (t) => `共 ${t} 个考核`,
         }}
         columns={[
-          { title: '考核名称', dataIndex: 'title' },
+          { title: '考核名称', dataIndex: 'title', width: 220, ellipsis: true },
           { title: '题量', dataIndex: 'question_count', width: 70 },
           {
             title: '及格线',
             dataIndex: 'pass_accuracy',
-            width: 90,
+            width: 85,
             render: (v: number) => `${v}%`,
           },
-          { title: '截止时间', dataIndex: 'deadline', width: 170, render: (v: string | null) => v ?? '不限' },
+          { title: '截止时间', dataIndex: 'deadline', width: 170, render: (v: string | null) => v || '不限' },
           {
             title: '状态',
             dataIndex: 'my_status',
-            width: 100,
+            width: 95,
             render: (s: MyAssessmentItem['my_status']) => (
               <Tag color={STATUS[s].color}>{STATUS[s].text}</Tag>
             ),
@@ -92,13 +93,14 @@ export default function MyAssessments() {
           {
             title: '最佳成绩',
             dataIndex: 'best_accuracy',
-            width: 100,
+            width: 95,
             render: (v: number | null) => (v === null ? '—' : `${v}%`),
           },
           { title: '已考次数', dataIndex: 'record_count', width: 90 },
           {
             title: '操作',
-            width: 120,
+            width: 115,
+            fixed: 'right',
             render: (_, row) =>
               row.my_status === 'expired' ? (
                 <span style={{ color: '#999' }}>已截止</span>

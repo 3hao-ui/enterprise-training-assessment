@@ -31,7 +31,9 @@ def _extract_json(text: str) -> dict:
 
 
 def validate_and_normalize_quiz(
-    output: QuizOutput, expected_count: int
+    output: QuizOutput,
+    expected_count: int,
+    require_source_quote: bool = False,
 ) -> tuple[QuizOutput, list[str]]:
     """对模型输出执行业务规则校验并规范化选项，返回 (规范化结果, 错误列表)。"""
     errors: list[str] = []
@@ -74,11 +76,16 @@ def validate_and_normalize_quiz(
                 if len(set(answer)) < 2:
                     errors.append(f"第 {idx} 题（多选题）至少需要 2 个正确答案，当前为 {answer}")
 
+        normalized_quote = (q.source_quote or "").strip()
+        if require_source_quote and not normalized_quote:
+            errors.append(f"第 {idx} 题缺少 source_quote（必须填写依据的培训资料原文短句）")
+
         normalized_questions.append(
             q.model_copy(
                 update={
                     "options": dedup_options,
                     "answer": list(dict.fromkeys(answer)),
+                    "source_quote": normalized_quote or None,
                 }
             )
         )
@@ -142,7 +149,11 @@ async def generate_quiz(
         try:
             data = _extract_json(content)
             parsed = QuizOutput.model_validate(data)
-            normalized, validation_errors = validate_and_normalize_quiz(parsed, question_count)
+            normalized, validation_errors = validate_and_normalize_quiz(
+                parsed,
+                question_count,
+                require_source_quote=strict_kb and bool(search_context.strip()),
+            )
             if not validation_errors:
                 return normalized
             last_error = ValueError("; ".join(validation_errors))

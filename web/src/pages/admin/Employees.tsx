@@ -211,6 +211,7 @@ export default function Employees() {
         rowKey="id"
         loading={loading}
         dataSource={data.items}
+        scroll={{ x: 900 }}
         pagination={{
           current: data.page,
           pageSize: data.page_size,
@@ -219,24 +220,34 @@ export default function Employees() {
           showTotal: (t) => `共 ${t} 人`,
         }}
         columns={[
-          { title: '用户名', dataIndex: 'username' },
-          { title: '姓名', dataIndex: 'nickname' },
-          { title: '部门', dataIndex: 'department' },
+          { title: '用户名', dataIndex: 'username', width: 130, ellipsis: true },
+          { title: '姓名', dataIndex: 'nickname', width: 110, ellipsis: true },
+          {
+            title: '部门',
+            dataIndex: 'department',
+            width: 120,
+            ellipsis: true,
+            render: (v: string | null) => v || '—',
+          },
           {
             title: '角色',
             dataIndex: 'role',
+            width: 90,
             render: (r: string) =>
               r === 'admin' ? <Tag color="gold">管理员</Tag> : <Tag>员工</Tag>,
           },
           {
             title: '状态',
             dataIndex: 'status',
+            width: 80,
             render: (s: number) =>
               s === 1 ? <Tag color="green">启用</Tag> : <Tag color="red">停用</Tag>,
           },
-          { title: '创建时间', dataIndex: 'created_at', width: 180 },
+          { title: '创建时间', dataIndex: 'created_at', width: 175 },
           {
             title: '操作',
+            width: 165,
+            fixed: 'right',
             render: (_, row) =>
               row.role === 'admin' ? (
                 <span style={{ color: '#999' }}>—</span>
